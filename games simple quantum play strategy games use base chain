@@ -1,0 +1,101 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract QuantumPlay {
+
+    struct Player {
+        uint256 hp;
+        uint256 energy;
+        bool joined;
+        bool alive;
+    }
+
+    mapping(address => Player) public players;
+
+    address public player1;
+    address public player2;
+
+    uint256 public currentTurn = 1;
+    address public winner;
+
+    event PlayerJoined(address player);
+    event ActionPlayed(address player, string action);
+    event GameWon(address winner);
+
+    function joinGame() external {
+        require(!players[msg.sender].joined, "Already joined");
+        require(player2 == address(0), "Game full");
+
+        players[msg.sender] = Player(100, 100, true, true);
+
+        if (player1 == address(0)) {
+            player1 = msg.sender;
+        } else {
+            player2 = msg.sender;
+        }
+
+        emit PlayerJoined(msg.sender);
+    }
+
+    function attack() external {
+        require(winner == address(0), "Game ended");
+        require(isMyTurn(), "Not your turn");
+
+        address opponent = getOpponent();
+
+        require(players[msg.sender].energy >= 20, "Low energy");
+
+        players[msg.sender].energy -= 20;
+        players[opponent].hp -= 25;
+
+        emit ActionPlayed(msg.sender, "Attack");
+
+        checkWinner();
+        nextTurn();
+    }
+
+    function defend() external {
+        require(winner == address(0), "Game ended");
+        require(isMyTurn(), "Not your turn");
+
+        players[msg.sender].energy += 10;
+
+        emit ActionPlayed(msg.sender, "Defend");
+
+        nextTurn();
+    }
+
+    function charge() external {
+        require(winner == address(0), "Game ended");
+        require(isMyTurn(), "Not your turn");
+
+        players[msg.sender].energy += 30;
+
+        emit ActionPlayed(msg.sender, "Charge");
+
+        nextTurn();
+    }
+
+    function isMyTurn() public view returns (bool) {
+        if (currentTurn == 1) return msg.sender == player1;
+        return msg.sender == player2;
+    }
+
+    function getOpponent() internal view returns (address) {
+        return msg.sender == player1 ? player2 : player1;
+    }
+
+    function nextTurn() internal {
+        currentTurn = currentTurn == 1 ? 2 : 1;
+    }
+
+    function checkWinner() internal {
+        address opponent = getOpponent();
+
+        if (players[opponent].hp == 0) {
+            winner = msg.sender;
+            emit GameWon(msg.sender);
+        }
+    }
+}
